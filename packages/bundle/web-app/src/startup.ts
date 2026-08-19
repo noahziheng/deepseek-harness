@@ -29,6 +29,8 @@ export interface WebStartupValues {
   port?: number
   /** Explicit `--trusted-host` authorities, in argument order. */
   trustedHosts: string[]
+  /** Explicit `--privileged-trusted-host` authorities, in argument order. */
+  privilegedTrustedHosts: string[]
 }
 
 /** The web flag family, as commander parsed it. */
@@ -37,6 +39,7 @@ interface WebOptions {
   open: boolean
   port?: string
   trustedHost?: string[]
+  privilegedTrustedHost?: string[]
 }
 
 /**
@@ -52,6 +55,7 @@ function webCommand(): Command {
     .option('--no-open', 'do not open the Web UI in the default browser')
     .option('--port <port>', 'listen port; pass 0 to let the OS pick a free one')
     .option('--trusted-host <authority...>', 'extra authority the /api browser-trust fence accepts (host or host:port; repeatable)')
+    .option('--privileged-trusted-host <authority...>', 'extra authority privileged /api methods (settings/credentials/etc.) accept, beyond loopback (host or host:port; repeatable)')
     .addHelpText('after', `
 Examples:
   dsh --profile web                          serve on the composed host and port
@@ -82,6 +86,7 @@ export function apply(ctx: Context): void {
       ...options.host !== undefined && { host: options.host },
       ...options.port !== undefined && { port: Number(options.port) },
       trustedHosts: options.trustedHost ?? [],
+      privilegedTrustedHosts: options.privilegedTrustedHost ?? [],
     } satisfies WebStartupValues)
   })
   parseCmdline(ctx, program)

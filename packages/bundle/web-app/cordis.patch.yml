@@ -169,6 +169,9 @@
         # A deployment adding authorities keeps this expression and concatenates
         # its literals, for example: ['app.internal', ...ctx.webRuntime.trustedHosts].
         trustedHosts: !!js ctx.webRuntime.trustedHosts
+        # Explicit --privileged-trusted-host extras. Privileged methods stay
+        # loopback-only unless a deployment opts authorities in here.
+        privilegedTrustedHosts: !!js ctx.webRuntime.privilegedTrustedHosts
 
     - id: api-remotes
       name: '@deepseek-ai/dsh-api-remotes'

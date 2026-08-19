@@ -53,6 +53,8 @@ export interface Config {
   surfaceContext: boolean
   /** Explicit `--trusted-host` authorities from this invocation. */
   trustedHosts: string[]
+  /** Explicit `--privileged-trusted-host` authorities from this invocation. */
+  privilegedTrustedHosts: string[]
 }
 
 export const Config: z<Config> = z.object({
@@ -60,6 +62,7 @@ export const Config: z<Config> = z.object({
   printUrl: z.boolean().default(true),
   surfaceContext: z.boolean().default(true),
   trustedHosts: z.array(String).default([]),
+  privilegedTrustedHosts: z.array(String).default([]),
 })
 
 /** Bind-dependent Web values shared by the trust fence and URL display. */
@@ -68,7 +71,12 @@ export interface WebRuntimeValues {
   lanAddresses: string[]
   /** LAN literals followed by explicit invocation authorities. */
   trustedHosts: string[]
+  /** Explicit privileged-method authorities from this invocation. */
+  privilegedTrustedHosts: string[]
 }
+
+/** Bind-derived subset of {@link WebRuntimeValues} (privileged trust is never LAN-derived). */
+type BindDerivedTrust = Omit<WebRuntimeValues, 'privilegedTrustedHosts'>
 
 /** Environment variable naming the canonical local URL of this Web GUI. */
 const DSH_WEB_URL = 'DSH_WEB_URL' as const
@@ -129,7 +137,7 @@ try {
  * @param extra - explicit `--trusted-host` values, in argument order.
  * @returns the LAN display addresses and invocation-derived fence authorities.
  */
-export function resolveLanTrust(bindHost: string, extra: readonly string[]): WebRuntimeValues {
+export function resolveLanTrust(bindHost: string, extra: readonly string[]): BindDerivedTrust {
   const lanAddresses = bindHost === ALL_INTERFACES_HOST
     ? Object.values(networkInterfaces()).flat()
       .filter((iface): iface is NonNullable<typeof iface> => iface !== undefined && iface.family === 'IPv4' && !iface.internal)
@@ -229,7 +237,13 @@ export function apply(ctx: Context, config: Config): void {
   // through a local forwarding address that this process cannot derive.
   const handoffBrowser = config.openBrowser && !launchedThroughSsh(ctx)
   // Release dependent rows only after bind-dependent trust has been sampled once.
-  ctx.provide(WEB_RUNTIME_SERVICE, runtime)
+  ctx.provide(WEB_RUNTIME_SERVICE, {
+    ...runtime,
+    // Deliberately not folded into resolveLanTrust: privileged-method trust is
+    // an explicit opt-in, so LAN literals derived from an all-interfaces bind
+    // must NOT automatically widen it.
+    privilegedTrustedHosts: config.privilegedTrustedHosts,
+  })
   ctx.plugin(FrontendStatic, { distIndex: internals.resolveDistIndex() })
   if (config.surfaceContext) {
     ctx.inject(['systemPrompt'], (promptCtx) => {
